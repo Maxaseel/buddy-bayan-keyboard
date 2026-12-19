@@ -506,6 +506,18 @@ class BayanViewModel(
         }
     }
 
+    fun setKeyboardAiMode(mode: KeyboardAiMode) {
+        viewModelScope.launch { settings.setKeyboardAiMode(mode) }
+    }
+
+    fun selectKeyboardAiProvider(provider: AiProviderType) {
+        viewModelScope.launch { settings.selectKeyboardAiProvider(provider) }
+    }
+
+    fun saveKeyboardAiCredentials(provider: AiProviderType, apiKey: String, model: String, customBaseUrl: String?) {
+        viewModelScope.launch { settings.updateKeyboardAiCredentials(provider, apiKey, model, customBaseUrl) }
+    }
+
     fun fetchChatModels() {
         val config = chatAiConfig.value
         val providerKey = chatModelProviderKey(config)

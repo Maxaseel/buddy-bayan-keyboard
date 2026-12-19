@@ -810,6 +810,16 @@ data class KeyboardSizeConfig(
     val showSuggestions: Boolean = true
 )
 
+enum class KeyboardAiMode(val id: String, val labelAr: String, val labelEn: String) {
+    SAME_AS_CHAT("same_as_chat", "نفس مزود الدردشة", "Same as chat"),
+    CUSTOM("custom", "مزود مخصص للوحة", "Custom for keyboard"),
+    OFF("off", "إيقاف ذكاء اللوحة", "Keyboard AI off");
+
+    companion object {
+        fun fromId(id: String?): KeyboardAiMode = entries.firstOrNull { it.id == id } ?: SAME_AS_CHAT
+    }
+}
+
 data class AiProviderConfig(
     val aiProvider: AiProviderType = AiProviderType.EXAM1,
     val activeCustomProviderId: Long? = null,

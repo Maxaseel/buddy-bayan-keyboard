@@ -122,6 +122,14 @@ class SettingsRepository(private val context: Context) {
         val TRANSLATION_ENDPOINT = stringPreferencesKey("translation_endpoint")
         val TARGET_TRANSLATE_LANG = stringPreferencesKey("target_translate_lang")
 
+        // Keyboard AI (separate from chat)
+        val KEYBOARD_AI_MODE = stringPreferencesKey("keyboard_ai_mode") // same_as_chat | custom | off
+        val KEYBOARD_AI_PROVIDER = stringPreferencesKey("keyboard_ai_provider")
+        val KEYBOARD_CUSTOM_ID = longPreferencesKey("keyboard_custom_provider_id")
+        val KEYBOARD_CUSTOM_NAME = stringPreferencesKey("keyboard_custom_provider_name")
+        val KEYBOARD_CUSTOM_API_KEY = stringPreferencesKey("keyboard_custom_api_key")
+        val KEYBOARD_CUSTOM_BASE_URL = stringPreferencesKey("keyboard_custom_base_url")
+
         // Toolbar Icon Visibility & Order
         val TB_ORDER = stringPreferencesKey("tb_order")
         val TB_HIDDEN = stringPreferencesKey("tb_hidden")
@@ -254,6 +262,55 @@ class SettingsRepository(private val context: Context) {
                 TranslationProviderType.GOOGLE_TRANSLATE.defaultEndpoint
             },
             defaultTargetLanguage = TargetTranslateLanguage.fromCode(prefs[Keys.TARGET_TRANSLATE_LANG]),
+            youSearchApiKey = prefs[Keys.YOU_SEARCH_API_KEY].orEmpty()
+        )
+    }
+
+    val keyboardAiModeFlow: Flow<KeyboardAiMode> = context.bayanDataStore.data.map { prefs ->
+        KeyboardAiMode.fromId(prefs[Keys.KEYBOARD_AI_MODE])
+    }
+
+    /** Effective config for keyboard AI actions (proofread/translate/rewrite/bots).
+     *  SAME_AS_CHAT reuses the chat provider config; CUSTOM uses a separate keyboard provider;
+     *  OFF should be handled by callers (show a friendly message). */
+    val keyboardAiConfigFlow: Flow<AiProviderConfig> = context.bayanDataStore.data.map { prefs ->
+        val mode = KeyboardAiMode.fromId(prefs[Keys.KEYBOARD_AI_MODE])
+        val useChat = mode != KeyboardAiMode.CUSTOM
+        val provider = if (useChat) {
+            prefs[Keys.CHAT_AI_PROVIDER]?.let { AiProviderType.fromId(it) }
+                ?: prefs[Keys.AI_PROVIDER]?.let { AiProviderType.fromId(it) }
+                ?: AiProviderType.EXAM1
+        } else {
+            prefs[Keys.KEYBOARD_AI_PROVIDER]?.let { AiProviderType.fromId(it) }
+                ?: prefs[Keys.CHAT_AI_PROVIDER]?.let { AiProviderType.fromId(it) }
+                ?: AiProviderType.EXAM1
+        }
+        val modelKey = if (useChat) Keys.chatAiModelFor(provider.id) else Keys.aiModelFor(provider.id)
+        val storedModel = prefs[modelKey].orEmpty().trim()
+        val fallbackModel = prefs[Keys.aiModelFor(provider.id)].orEmpty().trim()
+        val apiKey = when {
+            provider == AiProviderType.CUSTOM && !useChat -> prefs[Keys.KEYBOARD_CUSTOM_API_KEY].orEmpty().trim().ifBlank { prefs[Keys.aiKeyFor(provider.id)].orEmpty().trim() }
+            provider == AiProviderType.CUSTOM -> prefs[Keys.CHAT_CUSTOM_API_KEY].orEmpty().trim().ifBlank { prefs[Keys.aiKeyFor(provider.id)].orEmpty().trim() }
+            useChat -> prefs[Keys.chatAiKeyFor(provider.id)].orEmpty().trim().ifBlank { prefs[Keys.aiKeyFor(provider.id)].orEmpty().trim() }
+            else -> prefs[Keys.aiKeyFor(provider.id)].orEmpty().trim()
+        }
+        val customBase = when {
+            provider == AiProviderType.CUSTOM && !useChat -> prefs[Keys.KEYBOARD_CUSTOM_BASE_URL] ?: prefs[Keys.AI_CUSTOM_BASE_URL] ?: AiProviderType.CUSTOM.defaultBaseUrl
+            else -> prefs[Keys.CHAT_CUSTOM_BASE_URL] ?: prefs[Keys.AI_CUSTOM_BASE_URL] ?: AiProviderType.CUSTOM.defaultBaseUrl
+        }
+        val customId = if (provider == AiProviderType.CUSTOM && !useChat) (prefs[Keys.KEYBOARD_CUSTOM_ID] ?: -1L) else (prefs[Keys.CHAT_CUSTOM_ID] ?: prefs[Keys.ACTIVE_CUSTOM_ID] ?: -1L)
+        val customName = if (provider == AiProviderType.CUSTOM && !useChat) prefs[Keys.KEYBOARD_CUSTOM_NAME].orEmpty().ifBlank { null } else prefs[Keys.CHAT_CUSTOM_NAME].orEmpty().ifBlank { prefs[Keys.ACTIVE_CUSTOM_NAME].orEmpty().ifBlank { null } }
+        AiProviderConfig(
+            aiProvider = provider,
+            activeCustomProviderId = customId.takeIf { it > 0L },
+            activeCustomProviderName = customName,
+            aiApiKey = apiKey,
+            aiModel = storedModel.ifBlank { fallbackModel.ifBlank { provider.defaultModel } },
+            aiCustomBaseUrl = customBase,
+            translationProvider = prefs[Keys.TRANSLATION_PROVIDER]?.let { TranslationProviderType.fromId(it) } ?: TranslationProviderType.USE_AI,
+            translationApiKey = prefs[Keys.TRANSLATION_API_KEY].orEmpty(),
+            translationEndpoint = prefs[Keys.TRANSLATION_ENDPOINT] ?: TranslationProviderType.GOOGLE_TRANSLATE.defaultEndpoint,
+            defaultTargetLanguage = prefs[Keys.TARGET_TRANSLATE_LANG]?.let { TargetTranslateLanguage.fromCode(it) } ?: TargetTranslateLanguage.ENGLISH,
             youSearchApiKey = prefs[Keys.YOU_SEARCH_API_KEY].orEmpty()
         )
     }
@@ -728,6 +785,30 @@ class SettingsRepository(private val context: Context) {
     suspend fun saveYouSearchApiKey(apiKey: String) {
         context.bayanDataStore.edit { prefs ->
             prefs[Keys.YOU_SEARCH_API_KEY] = apiKey.trim()
+        }
+    }
+
+    suspend fun setKeyboardAiMode(mode: KeyboardAiMode) {
+        context.bayanDataStore.edit { it[Keys.KEYBOARD_AI_MODE] = mode.id }
+    }
+
+    suspend fun selectKeyboardAiProvider(provider: AiProviderType) {
+        context.bayanDataStore.edit { prefs ->
+            prefs[Keys.KEYBOARD_AI_MODE] = KeyboardAiMode.CUSTOM.id
+            prefs[Keys.KEYBOARD_AI_PROVIDER] = provider.id
+        }
+    }
+
+    suspend fun updateKeyboardAiCredentials(provider: AiProviderType, apiKey: String, model: String, customBaseUrl: String? = null) {
+        context.bayanDataStore.edit { prefs ->
+            prefs[Keys.KEYBOARD_AI_MODE] = KeyboardAiMode.CUSTOM.id
+            prefs[Keys.KEYBOARD_AI_PROVIDER] = provider.id
+            prefs[Keys.aiKeyFor(provider.id)] = apiKey.trim()
+            prefs[Keys.aiModelFor(provider.id)] = model.trim().ifBlank { provider.defaultModel }
+            if (provider == AiProviderType.CUSTOM) {
+                prefs[Keys.KEYBOARD_CUSTOM_API_KEY] = apiKey.trim()
+                customBaseUrl?.takeIf { it.isNotBlank() }?.let { prefs[Keys.KEYBOARD_CUSTOM_BASE_URL] = it.trim() }
+            }
         }
     }
 

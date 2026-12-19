@@ -806,7 +806,17 @@ class BayanInputMethodService :
         )
     }
 
+    private fun ensureKeyboardAiEnabled(): Boolean {
+        if (keyboardAiMode != KeyboardAiMode.OFF) return true
+        showTransientStatus(
+            if (keyboardState.value.activeLanguage == KeyboardLanguage.ARABIC) "ذكاء اللوحة متوقف. فعّله من إعدادات الذكاء." else "Keyboard AI is off. Enable it in AI settings.",
+            isError = true
+        )
+        return false
+    }
+
     private fun handleAiProofread() {
+        if (!ensureKeyboardAiEnabled()) return
         val ic = currentInputConnection ?: return
         val selectedTextAtTrigger = ic.getSelectedText(0)?.toString()?.takeIf { it.isNotEmpty() }
         composingWord.clear()
