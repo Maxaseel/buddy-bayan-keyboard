@@ -112,13 +112,15 @@ fun AiSettingsScreen(
     onSaveKeyboardAiCredentials: (AiProviderType, String, String, String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val editingKeyboardAi = keyboardAiMode == com.example.data.model.KeyboardAiMode.CUSTOM
+    val activeAiConfig = if (editingKeyboardAi) keyboardAiConfig else aiConfig
     val clipboardManager = LocalClipboardManager.current
 
-    var editingCustomId by remember { mutableLongStateOf(aiConfig.activeCustomProviderId ?: 0L) }
-    var customNameInput by remember { mutableStateOf(aiConfig.activeCustomProviderName ?: "") }
-    var apiKeyInput by remember { mutableStateOf(aiConfig.aiApiKey) }
-    var modelInput by remember { mutableStateOf(aiConfig.aiModel) }
-    var customBaseUrlInput by remember { mutableStateOf(aiConfig.aiCustomBaseUrl) }
+    var editingCustomId by remember { mutableLongStateOf(activeAiConfig.activeCustomProviderId ?: 0L) }
+    var customNameInput by remember { mutableStateOf(activeAiConfig.activeCustomProviderName ?: "") }
+    var apiKeyInput by remember { mutableStateOf(activeAiConfig.aiApiKey) }
+    var modelInput by remember { mutableStateOf(activeAiConfig.aiModel) }
+    var customBaseUrlInput by remember { mutableStateOf(activeAiConfig.aiCustomBaseUrl) }
     var showAiKey by remember { mutableStateOf(false) }
     var aiSavedBanner by remember { mutableStateOf(false) }
     var modelSearchQuery by remember { mutableStateOf("") }
@@ -134,7 +136,7 @@ fun AiSettingsScreen(
     var showYouSearchKey by remember { mutableStateOf(false) }
     var youSearchSavedBanner by remember { mutableStateOf(false) }
     val connectionSnackbarHostState = remember { SnackbarHostState() }
-    val keyIsOptional = aiConfig.aiProvider.isApiKeyOptional(customBaseUrlInput)
+    val keyIsOptional = activeAiConfig.aiProvider.isApiKeyOptional(customBaseUrlInput)
 
     LaunchedEffect(aiTestState) {
         when (aiTestState) {
@@ -151,18 +153,19 @@ fun AiSettingsScreen(
     }
 
     LaunchedEffect(
-        aiConfig.aiProvider,
-        aiConfig.activeCustomProviderId,
-        aiConfig.activeCustomProviderName,
-        aiConfig.aiApiKey,
-        aiConfig.aiModel,
-        aiConfig.aiCustomBaseUrl
+        editingKeyboardAi,
+        activeAiConfig.aiProvider,
+        activeAiConfig.activeCustomProviderId,
+        activeAiConfig.activeCustomProviderName,
+        activeAiConfig.aiApiKey,
+        activeAiConfig.aiModel,
+        activeAiConfig.aiCustomBaseUrl
     ) {
-        editingCustomId = aiConfig.activeCustomProviderId ?: 0L
-        customNameInput = aiConfig.activeCustomProviderName ?: ""
-        apiKeyInput = aiConfig.aiApiKey
-        modelInput = aiConfig.aiModel
-        customBaseUrlInput = aiConfig.aiCustomBaseUrl
+        editingCustomId = activeAiConfig.activeCustomProviderId ?: 0L
+        customNameInput = activeAiConfig.activeCustomProviderName ?: ""
+        apiKeyInput = activeAiConfig.aiApiKey
+        modelInput = activeAiConfig.aiModel
+        customBaseUrlInput = activeAiConfig.aiCustomBaseUrl
     }
 
     LaunchedEffect(
@@ -224,8 +227,8 @@ fun AiSettingsScreen(
                             }
                         }
                         val effective = when (keyboardAiMode) {
-                            KeyboardAiMode.SAME_AS_CHAT -> pick(isAr, "يستخدم حالياً: مزود الدردشة (${keyboardAiConfig.activeDisplayName})", "Currently uses: chat provider (${keyboardAiConfig.activeDisplayName})")
-                            KeyboardAiMode.CUSTOM -> pick(isAr, "مخصص للوحة: ${keyboardAiConfig.activeDisplayName} — احفظ الإعدادات أدناه بعد اختيار المزود.", "Custom for keyboard: ${keyboardAiConfig.activeDisplayName} — pick a provider below and save.")
+                            KeyboardAiMode.SAME_AS_CHAT -> pick(isAr, "يستخدم حالياً: مزود الدردشة (" + keyboardAiConfig.activeDisplayName + ")", "Currently uses: chat provider (" + keyboardAiConfig.activeDisplayName + ")")
+                            KeyboardAiMode.CUSTOM -> pick(isAr, "مخصص للوحة: " + keyboardAiConfig.activeDisplayName + " — احفظ الإعدادات أدناه بعد اختيار المزود.", "Custom for keyboard: " + keyboardAiConfig.activeDisplayName + " — pick a provider below and save.")
                             KeyboardAiMode.OFF -> pick(isAr, "ميزات ذكاء اللوحة متوقفة (الكتابة العادية تعمل).", "Keyboard AI features are off (normal typing still works).")
                         }
                         Text(effective, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -259,7 +262,7 @@ fun AiSettingsScreen(
                         // Built-in Providers + "+ New Custom" card
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(AiProviderType.entries.filter { it != AiProviderType.CUSTOM }) { provider ->
-                                val selected = provider == aiConfig.aiProvider && aiConfig.activeCustomProviderId == null
+                                val selected = provider == activeAiConfig.aiProvider && activeAiConfig.activeCustomProviderId == null
                                 Surface(
                                     onClick = {
                                         aiSavedBanner = false
@@ -304,7 +307,7 @@ fun AiSettingsScreen(
 
                             // Add New Custom Provider button card
                             item {
-                                val isNewCustom = aiConfig.aiProvider == AiProviderType.CUSTOM && aiConfig.activeCustomProviderId == null
+                                val isNewCustom = activeAiConfig.aiProvider == AiProviderType.CUSTOM && activeAiConfig.activeCustomProviderId == null
                                 Surface(
                                     onClick = {
                                         aiSavedBanner = false
@@ -349,8 +352,8 @@ fun AiSettingsScreen(
                             )
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(customProviders, key = { it.id }) { custom ->
-                                    val isActive = aiConfig.aiProvider == AiProviderType.CUSTOM &&
-                                        aiConfig.activeCustomProviderId == custom.id
+                                    val isActive = activeAiConfig.aiProvider == AiProviderType.CUSTOM &&
+                                        activeAiConfig.activeCustomProviderId == custom.id
                                     Surface(
                                         onClick = {
                                             aiSavedBanner = false
@@ -413,7 +416,7 @@ fun AiSettingsScreen(
                         }
 
                         // Custom Provider Name & URL fields
-                        if (aiConfig.aiProvider == AiProviderType.CUSTOM) {
+                        if (activeAiConfig.aiProvider == AiProviderType.CUSTOM) {
                             OutlinedTextField(
                                 value = customNameInput,
                                 onValueChange = {
@@ -462,8 +465,8 @@ fun AiSettingsScreen(
                                 Text(
                                     pick(
                                         isAr,
-                                        "مفتاح الـ API (${if (aiConfig.aiProvider == AiProviderType.CUSTOM) customNameInput.ifBlank { "Custom" } else aiConfig.aiProvider.displayNameEn})",
-                                        "API Key (${if (aiConfig.aiProvider == AiProviderType.CUSTOM) customNameInput.ifBlank { "Custom" } else aiConfig.aiProvider.displayNameEn})"
+                                        "مفتاح الـ API (${if (activeAiConfig.aiProvider == AiProviderType.CUSTOM) customNameInput.ifBlank { "Custom" } else activeAiConfig.aiProvider.displayNameEn})",
+                                        "API Key (${if (activeAiConfig.aiProvider == AiProviderType.CUSTOM) customNameInput.ifBlank { "Custom" } else activeAiConfig.aiProvider.displayNameEn})"
                                     )
                                 )
                             },
@@ -502,7 +505,7 @@ fun AiSettingsScreen(
                         ) {
                             OutlinedTextField(
                                 value = modelInput,
-                                enabled = aiConfig.aiProvider != AiProviderType.EXAM1,
+                                enabled = activeAiConfig.aiProvider != AiProviderType.EXAM1,
                                 onValueChange = {
                                     modelInput = it
                                     aiSavedBanner = false
@@ -518,10 +521,10 @@ fun AiSettingsScreen(
                             IconButton(
                                 onClick = {
                                     onTestAiConnection(
-                                        aiConfig.aiProvider,
+                                        activeAiConfig.aiProvider,
                                         apiKeyInput,
                                         modelInput,
-                                        if (aiConfig.aiProvider == AiProviderType.CUSTOM) customBaseUrlInput else null
+                                        if (activeAiConfig.aiProvider == AiProviderType.CUSTOM) customBaseUrlInput else null
                                     )
                                 },
                                 enabled = modelInput.isNotBlank() && aiTestState !is ConnectionTestState.Testing,
@@ -541,18 +544,18 @@ fun AiSettingsScreen(
                             FilledTonalButton(
                                 onClick = {
                                     when {
-                                        aiConfig.aiProvider == AiProviderType.GROKCLOUD -> {
+                                        activeAiConfig.aiProvider == AiProviderType.GROKCLOUD -> {
                                             modelInput = "grok-4.7"
                                             aiSavedBanner = false
                                         }
-                                        aiConfig.aiProvider == AiProviderType.EXAM1 ||
-                                            (aiConfig.aiProvider == AiProviderType.CUSTOM && keyIsOptional) -> {
+                                        activeAiConfig.aiProvider == AiProviderType.EXAM1 ||
+                                            (activeAiConfig.aiProvider == AiProviderType.CUSTOM && keyIsOptional) -> {
                                             modelInput = AiProviderType.EXAM1.defaultModel
                                             aiSavedBanner = false
                                         }
                                     }
                                     onFetchAvailableModels(
-                                        aiConfig.aiProvider,
+                                        activeAiConfig.aiProvider,
                                         apiKeyInput,
                                         customBaseUrlInput
                                     )
@@ -583,7 +586,7 @@ fun AiSettingsScreen(
                         val displayModels = if (fetchedModels.isNotEmpty()) {
                             fetchedModels
                         } else {
-                            aiConfig.aiProvider.suggestedModels
+                            activeAiConfig.aiProvider.suggestedModels
                         }
 
                         val modelCapabilityTabs = listOf(
@@ -679,10 +682,10 @@ fun AiSettingsScreen(
                                         IconButton(
                                             onClick = {
                                                 onTestAiConnection(
-                                                    aiConfig.aiProvider,
+                                                    activeAiConfig.aiProvider,
                                                     apiKeyInput,
                                                     modelOption,
-                                                    if (aiConfig.aiProvider == AiProviderType.CUSTOM) customBaseUrlInput else null
+                                                    if (activeAiConfig.aiProvider == AiProviderType.CUSTOM) customBaseUrlInput else null
                                                 )
                                             },
                                             enabled = aiTestState !is ConnectionTestState.Testing,
@@ -707,7 +710,7 @@ fun AiSettingsScreen(
                         ) {
                             Button(
                                 onClick = {
-                                    if (aiConfig.aiProvider == AiProviderType.CUSTOM) {
+                                    if (activeAiConfig.aiProvider == AiProviderType.CUSTOM) {
                                         onSaveAndActivateCustomProvider(
                                             editingCustomId,
                                             customNameInput.ifBlank { "Custom API" },
@@ -718,9 +721,9 @@ fun AiSettingsScreen(
                                         )
                                     } else {
                                         if (keyboardAiMode == KeyboardAiMode.CUSTOM) {
-                                            onSaveKeyboardAiCredentials(aiConfig.aiProvider, apiKeyInput, modelInput, null)
+                                            onSaveKeyboardAiCredentials(activeAiConfig.aiProvider, apiKeyInput, modelInput, null)
                                         } else {
-                                            onSaveAiCredentials(aiConfig.aiProvider, apiKeyInput, modelInput, null)
+                                            onSaveAiCredentials(activeAiConfig.aiProvider, apiKeyInput, modelInput, null)
                                         }
                                     }
                                     aiSavedBanner = true
@@ -733,7 +736,7 @@ fun AiSettingsScreen(
                                 Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    if (aiConfig.aiProvider == AiProviderType.CUSTOM)
+                                    if (activeAiConfig.aiProvider == AiProviderType.CUSTOM)
                                         pick(isAr, "حفظ كمزود بالقائمة", "Save Provider")
                                     else pick(isAr, "حفظ الإعدادات", "Save")
                                 )
@@ -742,10 +745,10 @@ fun AiSettingsScreen(
                             OutlinedButton(
                                 onClick = {
                                     onTestAiConnection(
-                                        aiConfig.aiProvider,
+                                        activeAiConfig.aiProvider,
                                         apiKeyInput,
                                         modelInput,
-                                        if (aiConfig.aiProvider == AiProviderType.CUSTOM) customBaseUrlInput else null
+                                        if (activeAiConfig.aiProvider == AiProviderType.CUSTOM) customBaseUrlInput else null
                                     )
                                 },
                                 enabled = aiTestState !is ConnectionTestState.Testing,
@@ -767,7 +770,7 @@ fun AiSettingsScreen(
                         if (aiSavedBanner) {
                             StatusFeedbackPill(
                                 isSuccess = true,
-                                text = if (aiConfig.aiProvider == AiProviderType.CUSTOM)
+                                text = if (activeAiConfig.aiProvider == AiProviderType.CUSTOM)
                                     pick(isAr, "تم حفظ المزود المخصص في قائمتك وتفعيله بنجاح.", "Custom provider saved to your list and activated.")
                                 else pick(isAr, "تم حفظ بيانات المزود بنجاح على الجهاز.", "Provider credentials saved locally.")
                             )
