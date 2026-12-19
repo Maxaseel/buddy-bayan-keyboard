@@ -884,13 +884,18 @@ class BayanViewModel(
             FetchedModelsState.Idle
         }
         viewModelScope.launch {
-            settings.activateCustomProvider(
-                customId = entity.id,
-                name = entity.name,
-                baseUrl = entity.baseUrl,
-                apiKey = entity.apiKey,
-                model = entity.selectedModel
-            )
+            if (keyboardAiMode.value == KeyboardAiMode.CUSTOM) {
+                settings.setKeyboardAiMode(KeyboardAiMode.CUSTOM)
+                settings.updateKeyboardAiCredentials(AiProviderType.CUSTOM, entity.apiKey, entity.selectedModel, entity.baseUrl)
+            } else {
+                settings.activateCustomProvider(
+                    customId = entity.id,
+                    name = entity.name,
+                    baseUrl = entity.baseUrl,
+                    apiKey = entity.apiKey,
+                    model = entity.selectedModel
+                )
+            }
         }
     }
 
