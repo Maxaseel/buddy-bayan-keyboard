@@ -865,13 +865,18 @@ class BayanViewModel(
                 selectedModel = selectedModel,
                 fetchedModels = fetchedModels
             )
-            settings.activateCustomProvider(
-                customId = saved.id,
-                name = saved.name,
-                baseUrl = saved.baseUrl,
-                apiKey = saved.apiKey,
-                model = saved.selectedModel
-            )
+            if (keyboardAiMode.value == KeyboardAiMode.CUSTOM) {
+                settings.setKeyboardAiMode(KeyboardAiMode.CUSTOM)
+                settings.updateKeyboardAiCredentials(AiProviderType.CUSTOM, saved.apiKey, saved.selectedModel, saved.baseUrl)
+            } else {
+                settings.activateCustomProvider(
+                    customId = saved.id,
+                    name = saved.name,
+                    baseUrl = saved.baseUrl,
+                    apiKey = saved.apiKey,
+                    model = saved.selectedModel
+                )
+            }
         }
     }
 
@@ -911,10 +916,15 @@ class BayanViewModel(
     fun testAiConnection(provider: AiProviderType, apiKey: String, model: String, customBaseUrl: String?) {
         _aiTestState.value = ConnectionTestState.Testing
         viewModelScope.launch {
+            val editingKeyboard = keyboardAiMode.value == KeyboardAiMode.CUSTOM
             if (provider != AiProviderType.CUSTOM) {
-                settings.updateAiCredentials(provider, apiKey, model, customBaseUrl)
+                if (editingKeyboard) settings.updateKeyboardAiCredentials(provider, apiKey, model, customBaseUrl)
+                else settings.updateAiCredentials(provider, apiKey, model, customBaseUrl)
+            } else if (editingKeyboard) {
+                settings.updateKeyboardAiCredentials(provider, apiKey, model, customBaseUrl)
             }
-            val testConfig = aiConfig.value.copy(
+            val base = if (editingKeyboard) keyboardAiConfig.value else aiConfig.value
+            val testConfig = base.copy(
                 aiProvider = provider,
                 aiApiKey = apiKey.trim(),
                 aiModel = model.trim().ifBlank { provider.defaultModel },
