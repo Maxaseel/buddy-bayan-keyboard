@@ -47,6 +47,7 @@ import com.example.data.model.BuiltinBotAction
 import com.example.data.model.CustomBotItem
 import com.example.data.model.GradualPasteConfig
 import com.example.data.model.KeyButtonShape
+import com.example.data.model.KeyboardAiMode
 import com.example.data.model.KeyboardLanguage
 import com.example.data.model.KeyboardSizeConfig
 import com.example.data.model.KeyboardThemeConfig
@@ -100,6 +101,11 @@ class BayanInputMethodService :
     private var enabledLanguages: List<KeyboardLanguage> = listOf(KeyboardLanguage.ARABIC, KeyboardLanguage.ENGLISH)
     private var sizeConfig = KeyboardSizeConfig()
     private var aiConfig = AiProviderConfig()
+    private var keyboardAiMode: KeyboardAiMode = KeyboardAiMode.SAME_AS_CHAT
+    private var keyboardAiConfig = AiProviderConfig()
+
+    private val effectiveAiConfig: AiProviderConfig
+        get() = if (keyboardAiMode == KeyboardAiMode.CUSTOM) keyboardAiConfig else aiConfig
     private var gradualPasteConfig = GradualPasteConfig()
     private val decorationStyles: List<String> by lazy {
         resources.getStringArray(com.example.R.array.arabic_decoration_list).toList()
@@ -149,6 +155,16 @@ class BayanInputMethodService :
             settings.aiConfigFlow.collectLatest { cfg ->
                 aiConfig = cfg
                 keyboardState.value = keyboardState.value.copy(targetTranslateLang = cfg.defaultTargetLanguage)
+            }
+        }
+        serviceScope.launch {
+            settings.keyboardAiModeFlow.collectLatest { mode ->
+                keyboardAiMode = mode
+            }
+        }
+        serviceScope.launch {
+            settings.keyboardAiConfigFlow.collectLatest { cfg ->
+                keyboardAiConfig = cfg
             }
         }
         serviceScope.launch {
@@ -843,7 +859,7 @@ class BayanInputMethodService :
             aiTarget.selectionStartInText,
             aiTarget.selectionEndInText
         )
-        retryCurrentAiOperation = { aiService.proofreadAndCorrect(targetText, aiConfig) }
+        retryCurrentAiOperation = { aiService.proofreadAndCorrect(targetText, effectiveAiConfig) }
 
         keyboardState.value = keyboardState.value.copy(
             isAiBusy = true,
@@ -853,13 +869,13 @@ class BayanInputMethodService :
                 else "جاري تصحيح النص المحدد بالذكاء الاصطناعي..."
             } else {
                 val scope = if (replaceWholeField) "full text" else "selected text"
-                "Proofreading the $scope with ${aiConfig.aiProvider.displayNameEn}..."
+                "Proofreading the $scope with ${effectiveAiConfig.aiProvider.displayNameEn}..."
             },
             isErrorStatus = false
         )
 
         aiGenerationJob = serviceScope.launch {
-            val result = aiService.proofreadAndCorrect(targetText, aiConfig)
+            val result = aiService.proofreadAndCorrect(targetText, effectiveAiConfig)
             currentCoroutineContext().ensureActive()
             result.fold(
                 onSuccess = { corrected ->
@@ -1042,7 +1058,7 @@ class BayanInputMethodService :
         val targetText = allFieldText
         val replaceWholeField = true
         rememberAiUndoState(allFieldText, null, extractedSnapshot)
-        retryCurrentAiOperation = { aiService.runCustomBot(targetText, bot, aiConfig) }
+        retryCurrentAiOperation = { aiService.runCustomBot(targetText, bot, effectiveAiConfig) }
 
         keyboardState.value = keyboardState.value.copy(
             isAiBusy = true,
@@ -1052,7 +1068,7 @@ class BayanInputMethodService :
         )
 
         aiGenerationJob = serviceScope.launch {
-            val result = aiService.runCustomBot(targetText, bot, aiConfig)
+            val result = aiService.runCustomBot(targetText, bot, effectiveAiConfig)
             currentCoroutineContext().ensureActive()
             result.fold(
                 onSuccess = { output ->
@@ -1093,7 +1109,7 @@ class BayanInputMethodService :
                 textType = replyState.replyTextType,
                 length = replyState.replyLength,
                 tone = replyState.replyTone,
-                config = aiConfig
+                config = effectiveAiConfig
             )
         }
         retryCurrentAiOperation = request
@@ -1183,7 +1199,7 @@ class BayanInputMethodService :
                 text = targetText,
                 action = action,
                 targetLanguage = targetLang,
-                config = aiConfig
+                config = effectiveAiConfig
             )
         }
 
@@ -1199,7 +1215,7 @@ class BayanInputMethodService :
                 text = targetText,
                 action = action,
                 targetLanguage = targetLang,
-                config = aiConfig
+                config = effectiveAiConfig
             )
             currentCoroutineContext().ensureActive()
             result.fold(
@@ -1369,7 +1385,7 @@ class BayanInputMethodService :
             aiTarget.selectionEndInText
         )
         val targetLang = keyboardState.value.targetTranslateLang
-        retryCurrentAiOperation = { aiService.translateText(targetText, targetLang, aiConfig) }
+        retryCurrentAiOperation = { aiService.translateText(targetText, targetLang, effectiveAiConfig) }
 
         keyboardState.value = keyboardState.value.copy(
             isAiBusy = true,
@@ -1383,7 +1399,7 @@ class BayanInputMethodService :
         )
 
         aiGenerationJob = serviceScope.launch {
-            val result = aiService.translateText(targetText, targetLang, aiConfig)
+            val result = aiService.translateText(targetText, targetLang, effectiveAiConfig)
             currentCoroutineContext().ensureActive()
             result.fold(
                 onSuccess = { translated ->

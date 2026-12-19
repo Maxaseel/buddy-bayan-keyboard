@@ -20,6 +20,7 @@ import com.example.data.model.BotIconOption
 import com.example.data.model.BotKnowledgeSource
 import com.example.data.model.BuiltinBotAction
 import com.example.data.model.KeyboardBackgroundMode
+import com.example.data.model.KeyboardAiMode
 import com.example.data.model.CustomBotItem
 import com.example.data.model.BotGroupItem
 import com.example.data.model.GradualPasteConfig
@@ -120,6 +121,12 @@ class BayanViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AiProviderConfig())
 
     val chatAiConfig: StateFlow<AiProviderConfig> = settings.chatAiConfigFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AiProviderConfig())
+
+    val keyboardAiMode: StateFlow<KeyboardAiMode> = settings.keyboardAiModeFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), KeyboardAiMode.SAME_AS_CHAT)
+
+    val keyboardAiConfig: StateFlow<AiProviderConfig> = settings.keyboardAiConfigFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AiProviderConfig())
 
     private val _chatWebSearchEnabled = MutableStateFlow(false)

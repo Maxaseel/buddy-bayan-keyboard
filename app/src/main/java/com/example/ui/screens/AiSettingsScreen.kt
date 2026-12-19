@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.CustomProviderEntity
 import com.example.data.model.AiProviderConfig
 import com.example.data.model.AiProviderType
+import com.example.data.model.KeyboardAiMode
 import com.example.data.model.TargetTranslateLanguage
 import com.example.data.model.TranslationProviderType
 import com.example.ui.AppStrings.pick

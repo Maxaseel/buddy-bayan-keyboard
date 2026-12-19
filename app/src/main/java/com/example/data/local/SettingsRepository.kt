@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AiProviderConfig
 import com.example.data.model.AiProviderType
+import com.example.data.model.KeyboardAiMode
 import com.example.data.model.BuiltinBotAction
 import com.example.data.model.KeyboardBackgroundMode
 import com.example.data.model.GradualPasteConfig
