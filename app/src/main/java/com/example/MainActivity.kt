@@ -277,6 +277,8 @@ private fun BayanAppShell(
     val imeStatus by viewModel.imeStatus.collectAsStateWithLifecycle()
     val aiConfig by viewModel.aiConfig.collectAsStateWithLifecycle()
     val chatAiConfig by viewModel.chatAiConfig.collectAsStateWithLifecycle()
+    val keyboardAiMode by viewModel.keyboardAiMode.collectAsStateWithLifecycle()
+    val keyboardAiConfig by viewModel.keyboardAiConfig.collectAsStateWithLifecycle()
     val chatWebSearchEnabled by viewModel.chatWebSearchEnabled.collectAsStateWithLifecycle()
     val chatDeepThinkingEnabled by viewModel.chatDeepThinkingEnabled.collectAsStateWithLifecycle()
     val chatFetchedModelsState by viewModel.chatFetchedModelsState.collectAsStateWithLifecycle()
@@ -662,6 +664,8 @@ private fun BayanAppShell(
                         AiSettingsScreen(
                             isAr = isAr,
                             aiConfig = aiConfig,
+                            keyboardAiMode = keyboardAiMode,
+                            keyboardAiConfig = keyboardAiConfig,
                             customProviders = customProviders,
                             aiTestState = aiTestState,
                             translationTestState = translationTestState,
@@ -676,7 +680,10 @@ private fun BayanAppShell(
                             onDeleteCustomProvider = viewModel::deleteCustomProvider,
                             onSaveTranslationConfig = viewModel::saveTranslationConfig,
                             onTestTranslationConnection = viewModel::testTranslationConnection,
-                            onSaveYouSearchApiKey = viewModel::saveYouSearchApiKey
+                            onSaveYouSearchApiKey = viewModel::saveYouSearchApiKey,
+                            onSetKeyboardAiMode = viewModel::setKeyboardAiMode,
+                            onSelectKeyboardAiProvider = viewModel::selectKeyboardAiProvider,
+                            onSaveKeyboardAiCredentials = viewModel::saveKeyboardAiCredentials
                         )
                     }
                     composable(Routes.THEME) {

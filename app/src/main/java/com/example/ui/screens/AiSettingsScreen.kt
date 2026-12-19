@@ -83,6 +83,8 @@ import com.example.ui.components.common.BayanSectionHeader
 fun AiSettingsScreen(
     isAr: Boolean,
     aiConfig: AiProviderConfig,
+    keyboardAiMode: com.example.data.model.KeyboardAiMode,
+    keyboardAiConfig: AiProviderConfig,
     customProviders: List<CustomProviderEntity>,
     aiTestState: ConnectionTestState,
     translationTestState: ConnectionTestState,
@@ -105,6 +107,9 @@ fun AiSettingsScreen(
     onSaveTranslationConfig: (TranslationProviderType, String, String, TargetTranslateLanguage) -> Unit,
     onTestTranslationConnection: (TranslationProviderType, String, String, TargetTranslateLanguage) -> Unit,
     onSaveYouSearchApiKey: (String) -> Unit,
+    onSetKeyboardAiMode: (com.example.data.model.KeyboardAiMode) -> Unit,
+    onSelectKeyboardAiProvider: (AiProviderType) -> Unit,
+    onSaveKeyboardAiCredentials: (AiProviderType, String, String, String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val clipboardManager = LocalClipboardManager.current
@@ -190,6 +195,43 @@ fun AiSettingsScreen(
                 modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // Keyboard AI mode (separate from chat)
+                BayanCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        BayanSectionHeader(
+                            title = pick(isAr, "ذكاء لوحة المفاتيح (منفصل)", "Keyboard AI (separate)"),
+                            subtitle = pick(
+                                isAr,
+                                "اختر من أين تأخذ ميزات اللوحة (التصحيح/الترجمة/البوتات) الذكاء: نفس مزود الدردشة، أو مزود مخصص للوحة، أو إيقاف.",
+                                "Choose where keyboard features (proofread/translate/bots) get AI: same as chat, a custom keyboard provider, or off."
+                            )
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(KeyboardAiMode.SAME_AS_CHAT, KeyboardAiMode.CUSTOM, KeyboardAiMode.OFF).forEach { mode ->
+                                val selected = keyboardAiMode == mode
+                                Surface(
+                                    onClick = { onSetKeyboardAiMode(mode) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                    border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Text(
+                                        text = if (isAr) mode.labelAr else mode.labelEn,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
+                        }
+                        val effective = when (keyboardAiMode) {
+                            KeyboardAiMode.SAME_AS_CHAT -> pick(isAr, "يستخدم حالياً: مزود الدردشة (${keyboardAiConfig.activeDisplayName})", "Currently uses: chat provider (${keyboardAiConfig.activeDisplayName})")
+                            KeyboardAiMode.CUSTOM -> pick(isAr, "مخصص للوحة: ${keyboardAiConfig.activeDisplayName} — احفظ الإعدادات أدناه بعد اختيار المزود.", "Custom for keyboard: ${keyboardAiConfig.activeDisplayName} — pick a provider below and save.")
+                            KeyboardAiMode.OFF -> pick(isAr, "ميزات ذكاء اللوحة متوقفة (الكتابة العادية تعمل).", "Keyboard AI features are off (normal typing still works).")
+                        }
+                        Text(effective, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
                 // Section 1: Built-in + Saved Custom AI Providers
                 BayanCard(
                     modifier = Modifier.fillMaxWidth()
