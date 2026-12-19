@@ -681,7 +681,7 @@ class BayanViewModel(
         _playgroundStatus.value = null
         _playgroundDiffReview.value = null
         viewModelScope.launch {
-            val res = aiService.proofreadAndCorrect(text, aiConfig.value)
+            val res = aiService.proofreadAndCorrect(text, keyboardAiConfig.value)
             _playgroundBusy.value = false
             res.fold(
                 onSuccess = { corrected ->
@@ -780,7 +780,7 @@ class BayanViewModel(
         _playgroundBusy.value = true
         _playgroundStatus.value = null
         viewModelScope.launch {
-            val res = aiService.translateText(text, target, aiConfig.value)
+            val res = aiService.translateText(text, target, keyboardAiConfig.value)
             _playgroundBusy.value = false
             res.fold(
                 onSuccess = { translated ->
@@ -1216,7 +1216,7 @@ class BayanViewModel(
             return
         }
         if (action == BuiltinBotAction.TRANSLATE) {
-            translatePlayground(aiConfig.value.defaultTargetLanguage)
+            translatePlayground(keyboardAiConfig.value.defaultTargetLanguage)
             return
         }
         if (text.isBlank()) return
@@ -1226,7 +1226,7 @@ class BayanViewModel(
         _playgroundStatus.value = null
         _playgroundDiffReview.value = null
         viewModelScope.launch {
-            val res = aiService.runQuickBotAction(text, action, aiConfig.value.defaultTargetLanguage, aiConfig.value)
+            val res = aiService.runQuickBotAction(text, action, keyboardAiConfig.value.defaultTargetLanguage, keyboardAiConfig.value)
             _playgroundBusy.value = false
             res.fold(
                 onSuccess = { output ->
@@ -1256,7 +1256,7 @@ class BayanViewModel(
         _playgroundStatus.value = null
         _playgroundDiffReview.value = null
         viewModelScope.launch {
-            val res = aiService.runCustomBot(text, bot, aiConfig.value)
+            val res = aiService.runCustomBot(text, bot, keyboardAiConfig.value)
             _playgroundBusy.value = false
             res.fold(
                 onSuccess = { output ->

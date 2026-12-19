@@ -1026,6 +1026,7 @@ class BayanInputMethodService :
     }
 
     private fun handleRunCustomBot(bot: CustomBotItem) {
+        if (!ensureKeyboardAiEnabled()) return
         if (keyboardState.value.isAiBusy) return
         val ic = currentInputConnection
         commitCurrentWordToDictionary()
@@ -1340,6 +1341,7 @@ class BayanInputMethodService :
     }
 
     private fun handleAiTranslate() {
+        if (!ensureKeyboardAiEnabled()) return
         val ic = currentInputConnection ?: return
         val selectedTextAtTrigger = ic.getSelectedText(0)?.toString()?.takeIf { it.isNotEmpty() }
         composingWord.clear()
