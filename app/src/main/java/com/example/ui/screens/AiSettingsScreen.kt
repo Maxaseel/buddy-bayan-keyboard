@@ -264,7 +264,7 @@ fun AiSettingsScreen(
                                     onClick = {
                                         aiSavedBanner = false
                                         editingCustomId = 0L
-                                        onSelectAiProvider(provider)
+                                        if (keyboardAiMode == KeyboardAiMode.CUSTOM) onSelectKeyboardAiProvider(provider) else onSelectAiProvider(provider)
                                     },
                                     shape = RoundedCornerShape(14.dp),
                                     color = if (selected) MaterialTheme.colorScheme.primaryContainer
@@ -717,12 +717,11 @@ fun AiSettingsScreen(
                                             fetchedModels
                                         )
                                     } else {
-                                        onSaveAiCredentials(
-                                            aiConfig.aiProvider,
-                                            apiKeyInput,
-                                            modelInput,
-                                            null
-                                        )
+                                        if (keyboardAiMode == KeyboardAiMode.CUSTOM) {
+                                            onSaveKeyboardAiCredentials(aiConfig.aiProvider, apiKeyInput, modelInput, null)
+                                        } else {
+                                            onSaveAiCredentials(aiConfig.aiProvider, apiKeyInput, modelInput, null)
+                                        }
                                     }
                                     aiSavedBanner = true
                                 },
