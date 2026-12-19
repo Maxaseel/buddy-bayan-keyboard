@@ -826,13 +826,17 @@ class BayanViewModel(
 
     fun fetchModels(provider: AiProviderType, apiKey: String, customBaseUrl: String) {
         val isArabic = appUiLanguage.value == "ar"
+        val editingKeyboard = keyboardAiMode.value == KeyboardAiMode.CUSTOM
+        val base = if (editingKeyboard) keyboardAiConfig.value else aiConfig.value
+        val effApiKey = if (apiKey.isBlank()) base.aiApiKey else apiKey
+        val effBaseUrl = if (customBaseUrl.isBlank()) base.aiCustomBaseUrl else customBaseUrl
         when {
             provider == AiProviderType.GROKCLOUD -> {
                 _fetchedModelsState.value = FetchedModelsState.Success(provider.suggestedModels)
                 return
             }
             provider == AiProviderType.EXAM1 ||
-                (provider == AiProviderType.CUSTOM && provider.isApiKeyOptional(customBaseUrl)) -> {
+                (provider == AiProviderType.CUSTOM && provider.isApiKeyOptional(effBaseUrl)) -> {
                 val defaultModel = if (provider == AiProviderType.EXAM1) provider.defaultModel else AiProviderType.EXAM1.defaultModel
                 _fetchedModelsState.value = FetchedModelsState.Info(
                     if (isArabic) "هذا المزوّد لا يدعم جلب قائمة النماذج تلقائيًا؛ سيُستخدم النموذج الافتراضي $defaultModel."
@@ -843,7 +847,7 @@ class BayanViewModel(
         }
         _fetchedModelsState.value = FetchedModelsState.Loading()
         viewModelScope.launch {
-            val result = aiService.fetchAvailableModels(provider, apiKey, customBaseUrl)
+            val result = aiService.fetchAvailableModels(provider, effApiKey, effBaseUrl)
             _fetchedModelsState.value = result.fold(
                 onSuccess = { models -> FetchedModelsState.Success(models) },
                 onFailure = { err -> FetchedModelsState.Error(err.message ?: "Failed to fetch models") }
@@ -931,11 +935,13 @@ class BayanViewModel(
                 settings.updateKeyboardAiCredentials(provider, apiKey, model, customBaseUrl)
             }
             val base = if (editingKeyboard) keyboardAiConfig.value else aiConfig.value
+            val effApiKey = if (apiKey.trim().isBlank()) base.aiApiKey else apiKey.trim()
+            val effBaseUrl = if (customBaseUrl.isNullOrBlank() || customBaseUrl.isBlank()) base.aiCustomBaseUrl else customBaseUrl.trim()
             val testConfig = base.copy(
                 aiProvider = provider,
-                aiApiKey = apiKey.trim(),
+                aiApiKey = effApiKey,
                 aiModel = model.trim().ifBlank { provider.defaultModel },
-                aiCustomBaseUrl = customBaseUrl?.trim().orEmpty().ifBlank { provider.defaultBaseUrl }
+                aiCustomBaseUrl = effBaseUrl
             )
             val result = aiService.testAiConnection(testConfig)
             _aiTestState.value = result.fold(
